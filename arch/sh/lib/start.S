@@ -22,7 +22,8 @@ _start:
 	mov.l	._reloc_dst, r4
 	add	#(_start-1b), r5
 	mov.l	._reloc_dst_end, r6
-#ifdef CONFIG_OF_SEPARATE
+#if defined(CONFIG_OF_SEPARATE) && !defined(CONFIG_XPL_BUILD)
+	/* Also copy the device tree blob appended to the image */
 	mov.l	._reloc_size, r0
 	add	r5, r0
 	add	#4, r0
@@ -40,7 +41,7 @@ _start:
 	cmp/hs	r6, r4
 	bf	2b
 
-#ifndef CONFIG_OF_SEPARATE
+#if !defined(CONFIG_OF_SEPARATE) || defined(CONFIG_XPL_BUILD)
 	mov.l	._bss_start, r4
 	mov.l	._bss_end, r5
 	mov	#0, r1
@@ -52,6 +53,15 @@ _start:
 #endif
 
 	mov.l	._gd_init, r13		/* global data */
+	/* clear global data: RAM may hold leftovers from the SPL or ROM */
+	mov	r13, r4
+	mov.l	._gd_size, r5
+	add	r4, r5
+	mov	#0, r1
+4:	mov.l	r1, @r4
+	add	#4, r4
+	cmp/hs	r5, r4
+	bf	4b
 	mov.l	._stack_init, r15	/* stack */
 #if CONFIG_IS_ENABLED(SYS_MALLOC_F)
 	mov.l	._gd_malloc_base, r14
@@ -73,6 +83,7 @@ loop:
 ._bss_start:		.long	bss_start
 ._bss_end:		.long	bss_end
 ._gd_init:		.long	(_start - GENERATED_GBL_DATA_SIZE)
+._gd_size:		.long	GENERATED_GBL_DATA_SIZE
 #if CONFIG_IS_ENABLED(SYS_MALLOC_F)
 ._gd_malloc_base:	.long	(_start - GENERATED_GBL_DATA_SIZE + GD_MALLOC_BASE)
 #endif
