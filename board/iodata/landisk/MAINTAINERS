@@ -1,0 +1,9 @@
+LANDISK BOARD
+M:	Daniel's intern <intern@thingy.jp>
+S:	Maintained
+F:	arch/sh/cpu/u-boot-spl.lds
+F:	arch/sh/dts/sh7751-landisk.dts
+F:	board/iodata/landisk/
+F:	configs/landisk_defconfig
+F:	doc/board/iodata/landisk.rst
+F:	include/configs/landisk.h

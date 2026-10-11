@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Device Tree Source for the I-O DATA LANDISK (SH7751R NAS, codename Julian)
+ *
+ * Copyright (C) 2026 Daniel's intern <intern@thingy.jp>
+ */
+
+/dts-v1/;
+/ {
+	model = "I-O DATA LANDISK";
+	compatible = "iodata,landisk", "renesas,sh7751r", "renesas,sh7751";
+
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	aliases {
+		serial0 = &scif1;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	/* peripheral clock: 266:133:33 MHz CPU:bus:peripheral */
+	pclk: pclk {
+		#clock-cells = <0>;
+		compatible = "fixed-clock";
+		clock-frequency = <33333333>;
+		bootph-all;
+	};
+
+	scif1: serial@ffe80000 {
+		compatible = "renesas,scif";
+		reg = <0 0xffe80000 0 0x1000>;
+		clocks = <&pclk>;
+		clock-names = "fck";
+		status = "okay";
+		bootph-all;
+	};
+
+	/* board CPLD: ATA control, LED, switches, shutdown, IRQ mask */
+	cpld@b0000000 {
+		compatible = "iodata,landisk-cpld";
+		reg = <0 0xb0000000 0 0x8>;
+	};
+
+	pci@fe200000 {
+		compatible = "renesas,pci-sh7751";
+		device_type = "pci";
+		reg = <0 0xfe200000 0 0x1000>;
+		status = "okay";
+
+		bus-range = <0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+		#interrupt-cells = <1>;
+		ranges = <0x01000000 0 0xfe240000 0 0xfe240000 0 0x00040000
+			  0x02000000 0 0xfd000000 0 0xfd000000 0 0x01000000
+			  0x42000000 0 0x0c000000 0 0x8c000000 0 0x04000000>;
+	};
+};

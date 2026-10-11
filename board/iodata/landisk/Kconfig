@@ -1,0 +1,21 @@
+if TARGET_LANDISK
+
+config SYS_BOARD
+	default "landisk"
+
+config SYS_VENDOR
+	default "iodata"
+
+config SYS_CONFIG_NAME
+	default "landisk"
+
+config SPL_LANDISK_BOOT_PART
+	int "Disk partition that holds u-boot.img"
+	depends on SPL
+	default 1
+	help
+	  MBR partition number (1..4) of the ext4 file system the SPL reads
+	  CONFIG_SPL_FS_LOAD_PAYLOAD_NAME from.  The partition must start at
+	  LBA 128 or later because sectors 1..127 hold the SPL itself.
+
+endif
