@@ -89,30 +89,229 @@ Building
 
 Products: ``spl/u-boot-spl.bin`` (disk sectors 0..n) and ``u-boot.img``.
 
-Installing
-----------
+Creating a bootable drive
+-------------------------
 
-On a PC with the LANDISK disk or CF card attached as ``/dev/sdX``:
+Everything is done from a PC; the LANDISK itself only needs its drive
+swapped.  The disk (or the USL-5P's CompactFlash card) appears on the PC
+as ``/dev/sdX`` below.  All commands need root.
 
-1. Partition the disk with partition 1 starting at LBA 2048 (or at least
-   128), type Linux, and format it as ext4 (``mkfs.ext4 -O ^64bit``).  The
-   remaining partitions are free for the OS, e.g. swap and root.
-2. Write the stub into the MBR, keeping the partition table::
+Requirements imposed by the boot ROM and the SPL:
 
-      dd if=spl/u-boot-spl.bin of=/dev/sdX bs=446 count=1 conv=notrunc
+* MBR partitioning (the ROM and sh-lilo only know MBR; GPT is not read
+  by the SPL).
+* Partition 1 starts at LBA 128 or later, because sectors 1..127 hold the
+  SPL.  Any partitioner that aligns to 1 MiB (LBA 2048) satisfies this.
+* Partition 1 is ext2/3/4 and holds ``u-boot.img`` in its root directory.
+  Keep it small (64 MiB is plenty) and do not enable 64-bit block numbers
+  (``-O ^64bit``), the SPL's ext4 code is the minimal U-Boot one.
+* Nothing else is required.  The remaining partitions are for the OS.
 
-3. Write the rest of the SPL into the sectors after the MBR::
+Back up the original disk first
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-      dd if=spl/u-boot-spl.bin of=/dev/sdX bs=512 skip=1 seek=1 conv=notrunc
+The factory disk carries sh-lilo in the MBR and the vendor Linux 2.4
+system in partition 1.  Save at least the first 128 sectors and the
+partition table so the box can be restored::
 
-4. Mount partition 1 and copy ``u-boot.img`` to its root, optionally a
-   ``u-boot.env`` text file and ``boot/zImage``.
+   dd if=/dev/sdX of=landisk-mbr-128.bin bs=512 count=128
+   sfdisk -d /dev/sdX > landisk-partitions.txt
 
-Repeat steps 2 and 3 after every SPL rebuild; ``u-boot.img`` is just a
-file and can be replaced from the running system.
+A full ``dd`` image of the vendor system partition is cheap and lets you
+get the stock firmware back without the vendor installer.
 
-To go back to the original firmware, restore the MBR (sh-lilo first
-stage) from a backup; the ROM is untouched.
+Partition
+^^^^^^^^^
+
+Example for a HDD or CF card that will carry U-Boot plus a Linux
+system: a 64 MiB boot partition, 256 MiB swap and the rest as root.
+``sfdisk`` takes the layout on stdin::
+
+   sfdisk /dev/sdX <<'EOF'
+   label: dos
+   unit: sectors
+   /dev/sdX1 : start=2048,   size=131072, type=83, bootable
+   /dev/sdX2 : start=133120, size=524288, type=82
+   /dev/sdX3 : start=657408,              type=83
+   EOF
+
+Then create the file systems::
+
+   mkfs.ext4 -O ^64bit -L landisk-boot /dev/sdX1
+   mkswap /dev/sdX2
+   mkfs.ext4 -L landisk-root /dev/sdX3
+
+With these numbers the root file system is ``/dev/sda3`` on the HDL
+series (the HDD is the first disk the kernel sees) and ``/dev/hda3`` or
+``/dev/sda3`` on the USL-5P depending on the kernel's CF driver; adjust
+``rootdev`` in the environment accordingly.
+
+Write the SPL
+^^^^^^^^^^^^^
+
+``spl/u-boot-spl.bin`` is a disk image whose first sector contains an
+empty partition table, so the MBR is written in two parts to keep the
+table that ``sfdisk`` just created:
+
+.. code-block:: bash
+
+   # boot code only, bytes 0..445 of sector 0
+   dd if=spl/u-boot-spl.bin of=/dev/sdX bs=446 count=1 conv=notrunc
+   # the rest of the SPL into sectors 1..n
+   dd if=spl/u-boot-spl.bin of=/dev/sdX bs=512 skip=1 seek=1 conv=notrunc
+   sync
+
+The 0x55aa signature at the end of sector 0 is already there from
+``sfdisk``.  Check with ``sfdisk -V /dev/sdX`` that the table is still
+valid, and with::
+
+   cmp -n 446 spl/u-boot-spl.bin /dev/sdX && echo "stub ok"
+
+that the stub landed.  Repeat both ``dd`` commands after every rebuild of
+the SPL; the partition table is never touched by them.
+
+Fill the boot partition
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Mount partition 1 and copy the pieces::
+
+   mount /dev/sdX1 /mnt
+   cp u-boot.img /mnt/
+   mkdir -p /mnt/boot
+   cp /path/to/zImage /mnt/boot/zImage          # optional, see below
+   cp /path/to/u-boot.env /mnt/                 # optional, see below
+   umount /mnt
+
+``u-boot.img`` is the only mandatory file.  Replacing it from a running
+Linux on the box is the normal way to update U-Boot; the SPL rarely
+needs rewriting.
+
+The environment file
+^^^^^^^^^^^^^^^^^^^^
+
+U-Boot keeps no environment on the box (``ENV_IS_NOWHERE``).  At every
+boot ``preboot`` runs ``loadenv``, which looks for ``/u-boot.env`` on
+partition ``bootpart`` (default 1) of ``ide 0`` and ``ide 2`` and imports
+it with ``env import -t``.  The file is plain text, one ``name=value``
+per line, no quotes::
+
+   console=ttySC1,115200
+   rootdev=/dev/sda3
+   othbootargs=panic=10
+   kernel=/boot/zImage
+   bootdelay=1
+
+Anything set there overrides the built-in defaults; ``saveenv`` is not
+available, edit the file instead.  To stop at the prompt once, hold a
+key on the serial console during ``bootdelay``.
+
+Kernel
+^^^^^^
+
+Two ways to boot Linux are provided in the default environment:
+
+* ``zImage`` (``run bootz``, the default): ``kernel`` is loaded to
+  ``loadaddr`` (0x8c400000) and started with
+  ``zimageboot ${loadaddr} ${zeropage}``, which clears the zero page at
+  0x8c001000 and copies ``bootargs`` to its command line slot, the same
+  protocol sh-lilo used.  A mainline ``landisk_defconfig`` kernel
+  (``CONFIG_SH_LANDISK``, ``CONFIG_CMDLINE_FROM_BOOTLOADER``) works as is.
+* FIT (``run bootfit``): set ``kernel=/boot/zImage.itb`` and put a FIT
+  image there; ``bootm`` handles it.  Use this for kernels that take a
+  device tree.
+
+``bootcmd_landisk`` first runs ``findboot`` to decide whether the boot
+partition is on ``ide 0`` (CF, USL-5P) or ``ide 2`` (HDD, HDL series) by
+testing for ``${kernel}``, then runs ``bootz``.  A ready-made
+``bootargs`` is assembled from ``console``, ``rootdev`` and
+``othbootargs`` by ``setargs``.
+
+First boot and serial console
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Put the drive back, connect the 3.3 V serial header (CN7, 5 pins on the
+HDL series, 4 on the USL-5P; RX and TX are swapped compared to I-O DATA's
+ARM boxes) and open a terminal.  The ROM prints its banner at 9600 baud;
+U-Boot's SPL and U-Boot proper print at 115200, so a terminal at 115200
+shows garbage for the ROM lines and then::
+
+   U-Boot SPL 2026.07-... (date)
+   Trying to boot from LANDISK ROM disk
+
+   U-Boot 2026.07-... (date)
+
+   CPU: SH4
+   Model: I-O DATA LANDISK
+   BOARD: I-O DATA LANDISK (SH7751R)
+   DRAM:  64 MiB
+   ...
+   Bus 0: OK Bus 1: OK
+     Device 0: ...
+
+Without a serial cable the only feedback is the power LED, which the
+board code turns on early in U-Boot proper; if it never lights, the ROM
+is still booting but U-Boot did not get far.
+
+Updating
+^^^^^^^^
+
+* New U-Boot proper: copy the new ``u-boot.img`` over the old one on
+  partition 1.  Keep a copy of the previous one under another name and
+  rename it back from the PC if the new one does not boot.
+* New SPL: the two ``dd`` commands from "Write the SPL".  The partition
+  table is preserved; the OS partitions are untouched.
+* New kernel: replace ``/boot/zImage`` (or the FIT) on partition 1.
+
+Going back to the stock firmware
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ROM was never modified, so restoring the saved first 128 sectors
+puts sh-lilo back and the box boots the vendor system again, provided
+the vendor partitions are still in place::
+
+   dd if=landisk-mbr-128.bin of=/dev/sdX bs=512 count=128 conv=notrunc
+
+If the partitions were re-done, restore the partition table from the
+saved ``sfdisk -d`` output first (``sfdisk /dev/sdX < landisk-partitions.txt``)
+and then the vendor partition image.
+
+Dual boot with the stock system
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The vendor Linux lives in its own partition and does not care who
+loaded it, but the stock sh-lilo first stage and U-Boot's stub both
+want sector 0, so only one of them can be the ROM's target.  To keep
+the vendor system reachable, make U-Boot the MBR and boot the vendor
+``zImage`` from U-Boot: copy it to the boot partition and set
+``kernel=/boot/zImage-vendor rootdev=/dev/hda1 othbootargs=mem=64M`` in
+``u-boot.env``.  The vendor 2.4 kernel expects ``mem=64M`` and
+``console=ttySC1,9600`` on its command line (set ``console`` too).  This
+mirrors what the 2013 community U-Boot did; whether the 2.4.21 vendor
+kernel actually starts from ``zimageboot`` was reported as a problem
+then and has not been verified with this port.
+
+Making a test image without hardware
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The same layout can be produced in a file for QEMU or for ``dd`` onto a
+card later.  The helper used during development
+(``/workspace/files/landisk/qemu-ipl/mkdisk.py`` in the development VM)
+does exactly the steps above: it merges the SPL stub with a partition
+table that has partition 1 at LBA 2048, writes sectors 1..n, and creates
+the ext4 boot partition with ``mke2fs -d`` from a directory containing
+``u-boot.img``.  Equivalent shell::
+
+   truncate -s 256M disk.img
+   sfdisk disk.img <<'EOF'
+   label: dos
+   unit: sectors
+   start=2048, size=131072, type=83, bootable
+   EOF
+   dd if=spl/u-boot-spl.bin of=disk.img bs=446 count=1 conv=notrunc
+   dd if=spl/u-boot-spl.bin of=disk.img bs=512 skip=1 seek=1 conv=notrunc
+   mkdir boot && cp u-boot.img boot/
+   mke2fs -F -t ext4 -O ^64bit -d boot part1.img 64M
+   dd if=part1.img of=disk.img bs=512 seek=2048 conv=notrunc
 
 Testing without hardware
 ------------------------
