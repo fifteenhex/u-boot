@@ -263,6 +263,9 @@ static void _serial_putc(struct udevice *dev, char ch)
 
 	do {
 		err = ops->putc(dev, ch);
+		/* a slow line can block for longer than a watchdog period */
+		if (err == -EAGAIN)
+			schedule();
 	} while (err == -EAGAIN);
 
 	if (IS_ENABLED(CONFIG_CONSOLE_FLUSH_ON_NEWLINE) && ch == '\n')

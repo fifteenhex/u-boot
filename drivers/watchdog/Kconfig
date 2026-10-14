@@ -349,6 +349,15 @@ config WDT_QCOM
 	  Select this to enable Qualcomm watchdog timer, which can be found on
 	  some Qualcomm chips.
 
+config WDT_SH7750
+	bool "SH7750/SH7751 on-chip watchdog timer"
+	depends on WDT && SH
+	select CLK
+	help
+	  The 8-bit watchdog of the SH7750 family.  Its longest period is
+	  256 * 4096 peripheral clocks (about 31 ms at 33 MHz), so it relies
+	  on being kicked from schedule() and is stopped before an OS boots.
+
 config WDT_RENESAS
 	bool "Renesas watchdog timer support"
 	depends on WDT && R8A779F0

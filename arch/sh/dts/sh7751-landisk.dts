@@ -38,6 +38,18 @@
 		bootph-all;
 	};
 
+	wdt: watchdog@ffc00000 {
+		compatible = "renesas,sh7751-wdt", "renesas,sh7750-wdt";
+		reg = <0 0xffc00000 0 0x20>;
+		clocks = <&pclk>;
+		/* 8-bit counter: 31 ms max; the uclass kicks every hw_margin_ms/4 */
+		timeout-sec = <1>;
+		hw_margin_ms = <32>;
+		/* a WDT power-on reset left the board silent; try manual reset */
+		renesas,manual-reset;
+		status = "okay";
+	};
+
 	/* board CPLD: ATA control, LED, switches, shutdown, IRQ mask */
 	cpld@b0000000 {
 		compatible = "iodata,landisk-cpld";

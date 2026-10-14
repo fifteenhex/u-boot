@@ -13,6 +13,7 @@
 #include <env.h>
 #include <irq_func.h>
 #include <vsprintf.h>
+#include <wdt.h>
 #include <asm/io.h>
 #include <asm/zimage.h>
 
@@ -56,6 +57,9 @@ int do_sh_zimageboot(struct cmd_tbl *cmdtp, int flag, int argc,
 	strcpy(cmdline, bootargs);
 
 	/* Boot */
+	if (CONFIG_IS_ENABLED(WDT))
+		wdt_stop_all();
+
 	zboot_entry(0, NULL);
 
 exit:

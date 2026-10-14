@@ -12,6 +12,7 @@
 #include <command.h>
 #include <env.h>
 #include <image.h>
+#include <wdt.h>
 #include <asm/byteorder.h>
 #include <asm/zimage.h>
 
@@ -95,6 +96,9 @@ int do_bootm_linux(int flag, struct bootm_info *bmi)
 	bootm_final(0);
 
 	/* Boot kernel */
+	if (CONFIG_IS_ENABLED(WDT))
+		wdt_stop_all();
+
 	kernel();
 
 	/* does not return */
