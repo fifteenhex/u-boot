@@ -334,13 +334,58 @@ runs the complete chain to the U-Boot prompt.  QEMU's IDE registers are
 not where the LANDISK's are, so ``ide`` inside U-Boot proper finds no
 disk there.
 
+Debugging and reporting problems
+--------------------------------
+
+Capture the whole serial log at 9600 8N1 from power on, including the
+ROM's own lines; the point where output stops says which stage failed:
+
+* ROM banner, drive detection, then silence: the stub in sector 0 did
+  not run or did not print.  Check the two ``dd`` steps and that the
+  partition table still ends in ``55 aa``.
+* ``U-Boot SPL`` banner then ``Trying to boot from LANDISK ROM disk``
+  with an error: the ext4 partition or ``u-boot.img`` was not found.
+  ``CONFIG_SPL_SHOW_ERRORS`` is enabled, so the error code is printed;
+  ``spl: no partition table found`` means the MBR table was lost,
+  ``ext4fs mount err`` means partition 1 is not ext2/3/4 or uses
+  features the SPL does not understand (64-bit block numbers).
+* ``U-Boot 20xx`` banner then ``initcall_run_r(): initcall xxx() failed
+  (err=N)``: U-Boot proper died after relocation; the initcall name and
+  the negative errno say where.  The first hardware run of this port
+  failed in ``initr_dm()`` because the SH linker script left every
+  ``.bss.*`` section uncleared; that is fixed, and the QEMU harness now
+  fills RAM with garbage before booting to catch this class of bug.
+
+Once at the prompt these commands collect what the port still needs to
+confirm on real hardware; paste their output into a bug report:
+
+.. code-block:: none
+
+   version
+   bdinfo
+   dm tree
+   pci
+   ide info
+   md.b b0000000 8        # CPLD: ATARST LED STATUS SHUTDOWN PCIPME IMASK PWRINT_CLR
+   md.l ff800000 8        # BSC: BCR1 BCR2 WCR1 WCR2 WCR3 MCR
+   md.l ffc00000 1        # FRQCR
+   ext4ls ide 0:1 /
+   ext4ls ide 2:1 /
+
+``ide info`` should list the CF card as device 0 (USL-5P) or the HDD as
+device 2 (HDL series).  If it shows nothing on an HDL, the HDD is only
+reachable through the ATP865 PCI controller on that model; report the
+``pci`` output.  A LED that stays off while the serial log shows U-Boot
+means the LED register bit is wrong.
+
 Known gaps
 ----------
 
-* Not yet run on real hardware.  Items to confirm first: the SCIF baud
-  divider at 33.33 MHz, that Area 6 is the HDD channel on every HDL
-  model, the CPLD LED bit, and whether the ATP865 binding of the IDE
-  driver needs to be suppressed.
+* Hardware status: the ROM hand-off, SPL stub, ext4 load through the ROM
+  and the start of U-Boot proper (banner at the configured baud rate,
+  DRAM detection) have been confirmed on a real LANDISK.  Still to
+  confirm: the IDE channels from U-Boot proper, the CPLD LED bit, and
+  whether the ATP865 binding of the IDE driver needs to be suppressed.
 * No driver for the CPLD interrupt mask, push buttons or the RS5C313 RTC;
   the power button is not read.
 * No support for writing the boot stub from U-Boot itself.
