@@ -19,14 +19,19 @@
 /*
  * Default environment.  Everything U-Boot needs lives on the first
  * partition (ext4): u-boot.img (read by the SPL), an optional u-boot.env
- * imported at preboot, and the kernel.  "ide 0" is the CF slot (Area 5),
- * "ide 2" the direct HDD channel (Area 6); the loop tries both.
+ * imported at preboot, and the kernel.  "ide 0" is the ATP865 primary
+ * channel, "ide 2" the secondary; the loop tries both.
+ *
+ * loadaddr: the SH zImage decompresses the kernel in place to
+ * MEMORY_START + 0x2000 and a current kernel reaches past 0x8c600000,
+ * so the zImage itself must sit above that; 0x8d000000 (16 MiB) leaves
+ * room for a 10 MiB kernel on a 64 MiB box.
  */
 #define CFG_EXTRA_ENV_SETTINGS \
 	"bootpart=1\0" \
 	"kernel=/boot/zImage\0" \
 	"fdtfile=/boot/landisk.dtb\0" \
-	"loadaddr=0x8c400000\0" \
+	"loadaddr=0x8d000000\0" \
 	"zeropage=0x8c001000\0" \
 	"fdtaddr=0x8c200000\0" \
 	"console=ttySC1,9600\0" \

@@ -58,6 +58,7 @@
 #define SH7751_PCI_HOST_BRIDGE	0x6
 #define SH7751_PCICR_PREFIX	0xa5000000
 #define SH7751_PCICR_PRST	0x00000002
+#define SH7751_PCICR_ARBM	0x00000040
 #define SH7751_PCICR_CFIN	0x00000001
 #define SH7751_PCIPINT_D3	0x00000002
 #define SH7751_PCIPINT_D0	0x00000001
@@ -158,7 +159,8 @@ static int sh7751_pci_probe(struct udevice *dev)
 
 	/* Set up target memory mappings (for external DMA access) */
 	/* Map both P0 and P2 range to Area 3 RAM for ease of use */
-	p4_out(CFG_SYS_SDRAM_SIZE - 0x100000, SH7751_PCILSR0);
+	/* window size - 1, as the kernel's sh7751 PCI code programs it */
+	p4_out(CFG_SYS_SDRAM_SIZE - 1, SH7751_PCILSR0);
 	p4_out(CFG_SYS_SDRAM_BASE & 0x1FF00000, SH7751_PCILAR0);
 	/*
 	 * PCI address of local RAM (BAR1 of the host bridge).  Must be the
@@ -183,16 +185,19 @@ static int sh7751_pci_probe(struct udevice *dev)
 	p4_out(inl(SH7751_BCR1) | 0x00080000, SH7751_BCR1);
 
 	/* Copy BSC registers into PCI BSC */
-	p4_out(inl(SH7751_BCR1), SH7751_PCIBCR1);
+	/* BREQEN and bit 30 (PCIC as bus slave), as the kernel fixups do */
+	p4_out(inl(SH7751_BCR1) | 0x40080000, SH7751_PCIBCR1);
 	p4_out(inw(SH7751_BCR2), SH7751_PCIBCR2);
 	p4_out(inw(SH7751_BCR3), SH7751_PCIBCR3);
 	p4_out(inl(SH7751_WCR1), SH7751_PCIWCR1);
 	p4_out(inl(SH7751_WCR2), SH7751_PCIWCR2);
 	p4_out(inl(SH7751_WCR3), SH7751_PCIWCR3);
-	p4_out(inl(SH7751_MCR), SH7751_PCIMCR);
+	/* the PCIC must not issue mode-register-set or refresh cycles */
+	p4_out(inl(SH7751_MCR) & 0xBFFFFFFF & 0xFFFFFFFB, SH7751_PCIMCR);
 
 	/* Finally, set central function init complete */
-	p4_out((SH7751_PCICR_PREFIX | SH7751_PCICR_CFIN), SH7751_PCICR);
+	p4_out((SH7751_PCICR_PREFIX | SH7751_PCICR_CFIN | SH7751_PCICR_ARBM),
+	       SH7751_PCICR);
 
 	return 0;
 }
