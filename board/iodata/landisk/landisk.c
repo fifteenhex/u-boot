@@ -13,14 +13,14 @@
 #include "landisk.h"
 
 /*
- * The on-chip Area 5 (CF, "ide 0") and Area 6 (HDD, "ide 2") channels
- * are not on PCI and have no device tree node, so bind the legacy IDE
- * driver as platform data.  CONFIG_SYS_ATA_* in the defconfig describe
- * the register layout the SH-IPL+g ROM and the vendor kernel use.
+ * IDE: the drive hangs off the Artop ATP865 PCI IDE controller.  The IDE
+ * driver binds to it through its PCI id and takes the port offsets from
+ * the BARs; CONFIG_SYS_ATA_BASE_ADDR is the SH7751 PCI I/O window.
+ *
+ * The SH7751's own Area 5/6 channels (0xb4000000/0xb8000000, used by the
+ * 2002 ROM source and the Linux CF driver) do not answer on the board
+ * tested; its ROM boots from the ATP865 as well.
  */
-U_BOOT_DRVINFO(landisk_ide) = {
-	.name = "ide",
-};
 
 int checkboard(void)
 {
@@ -42,6 +42,7 @@ int board_early_init_f(void)
 int board_late_init(void)
 {
 	/*
+	 * PCI has been enumerated (PCI_INIT_R), so the ATP865 is bound.
 	 * Probe the IDE buses now so "ide 0"/"ide 2" exist for the
 	 * environment scripts without an explicit "ide reset".
 	 */

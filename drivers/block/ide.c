@@ -13,6 +13,7 @@
 #include <ide.h>
 #include <log.h>
 #include <part.h>
+#include <pci.h>
 #include <watchdog.h>
 #include <asm/io.h>
 #include <linux/delay.h>
@@ -999,6 +1000,26 @@ static int ide_probe(struct udevice *udev)
 	bool bus_ok[CONFIG_SYS_IDE_MAXBUS];
 	int i, bus;
 
+	/*
+	 * Bound to a PCI IDE controller: the command block of channel n is
+	 * BAR 2n (I/O space, assigned by PCI autoconfig).  Express it as an
+	 * offset from CONFIG_SYS_ATA_BASE_ADDR, which on such boards is the
+	 * CPU address of PCI I/O space, instead of the compile-time offsets.
+	 */
+	if (CONFIG_IS_ENABLED(PCI) && device_is_on_pci_bus(udev)) {
+		for (bus = 0; bus < CONFIG_SYS_IDE_MAXBUS; bus++) {
+			u32 bar = dm_pci_read_bar32(udev, 2 * bus);
+
+			if (!(bar & PCI_BASE_ADDRESS_SPACE_IO) ||
+			    !(bar & PCI_BASE_ADDRESS_IO_MASK))
+				continue;
+			ide_bus_offset[bus] = (bar & PCI_BASE_ADDRESS_IO_MASK) -
+					      CONFIG_SYS_ATA_BASE_ADDR;
+			log_debug("bus %d at PCI I/O %#x\n", bus,
+				  (u32)(bar & PCI_BASE_ADDRESS_IO_MASK));
+		}
+	}
+
 	schedule();
 
 	/* ATAPI Drives seems to need a proper IDE Reset */
@@ -1075,6 +1096,9 @@ U_BOOT_DRIVER(ide) = {
 
 struct pci_device_id ide_supported[] = {
 	{ PCI_DEVICE_CLASS(PCI_CLASS_STORAGE_IDE << 8, 0xffff00) },
+	/* Artop ATP865/ATP865R: class "other mass storage" (0x0180) */
+	{ PCI_DEVICE(0x1191, 0x0008) },
+	{ PCI_DEVICE(0x1191, 0x0009) },
 	{ }
 };
 
