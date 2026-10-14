@@ -67,14 +67,20 @@ static void ide_outb(int dev, int port, u8 val)
 	log_debug("(dev= %d, port= %#x, val= 0x%02x) : @ 0x%08lx\n",
 		  dev, port, val, ATA_CURR_BASE(dev) + port);
 
-	outb(val, ATA_CURR_BASE(dev) + port);
+	if (IS_ENABLED(CONFIG_IDE_REGS_16BIT))
+		outw(val, ATA_CURR_BASE(dev) + port);
+	else
+		outb(val, ATA_CURR_BASE(dev) + port);
 }
 
 static u8 ide_inb(int dev, int port)
 {
 	uchar val;
 
-	val = inb(ATA_CURR_BASE(dev) + port);
+	if (IS_ENABLED(CONFIG_IDE_REGS_16BIT))
+		val = inw(ATA_CURR_BASE(dev) + port) & 0xff;
+	else
+		val = inb(ATA_CURR_BASE(dev) + port);
 
 	log_debug("(dev= %d, port= %#x) : @ 0x%08lx -> 0x%02x\n",
 		  dev, port, ATA_CURR_BASE(dev) + port, val);

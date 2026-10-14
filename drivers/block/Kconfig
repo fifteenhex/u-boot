@@ -237,6 +237,15 @@ config ATAPI
 	  to the IDE port than with plain ATA. It allows SCSI commands to be
 	  sent across the bus, e.g. to support optical drives.
 
+config IDE_REGS_16BIT
+	bool "Access the IDE task file registers with 16-bit cycles"
+	help
+	  Some controllers put the 8-bit ATA registers on a 16-bit bus that
+	  only decodes word cycles (for example a CompactFlash slot wired to
+	  a SuperH bus area in 16-bit PCMCIA I/O mode).  Enable this to read
+	  and write the registers as 16-bit words, using the low byte.  The
+	  data register is always accessed as 16-bit words.
+
 config IDE_RESET
 	bool "Support board-specific reset"
 	help
