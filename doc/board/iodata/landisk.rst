@@ -62,11 +62,20 @@ must be ext4 (ext2/3 also work) containing ``u-boot.img`` in its root.
 U-Boot proper runs from 0x8f800000, enables the caches in
 ``lowlevel_init``, uses the SCIF1 console (ttySC1 on the CN7 header,
 3.3 V, 9600 8N1, the same speed as the ROM so one terminal setting shows
-the whole boot) and the driver model
-SH7751 PCI host with the RTL8139 driver.  The two on-chip IDE channels
-are available through the legacy IDE driver as ``ide 0`` (Area 5, the CF
-slot) and ``ide 2`` (Area 6, the HDD channel).  The ATP865 PCI IDE
-controller is enumerated too; its BARs are not used by the IDE driver.
+the whole boot) and the driver model SH7751 PCI host with the RTL8139
+driver.  The disk is reached through the Artop ATP865 PCI IDE controller:
+the legacy IDE driver binds to it by PCI id, takes the port addresses
+from its BARs (in the SH7751 PCI I/O window at 0xfe240000) and offers the
+primary channel as ``ide 0`` and the secondary as ``ide 2``.  The SH7751's
+own Area 5/6 IDE channels that the 2002 ROM source and the Linux CF driver
+describe do not answer on the hardware tested (a LANDISK whose ROM also
+boots from the ATP865); they are not configured.
+
+The SH7751 watchdog is available as ``wdt`` (``CONFIG_WDT_SH7750``) but
+not started automatically: its longest period is 31 ms, so it is kicked
+from the serial output loop and ``schedule()`` every 8 ms and would need
+hardware confirmation of the reset path before being trusted unattended.
+It is stopped before ``zimageboot`` and ``bootm`` hand over to a kernel.
 
 Default environment
 -------------------
@@ -372,20 +381,42 @@ confirm on real hardware; paste their output into a bug report:
    ext4ls ide 0:1 /
    ext4ls ide 2:1 /
 
-``ide info`` should list the CF card as device 0 (USL-5P) or the HDD as
-device 2 (HDL series).  If it shows nothing on an HDL, the HDD is only
-reachable through the ATP865 PCI controller on that model; report the
-``pci`` output.  A LED that stays off while the serial log shows U-Boot
-means the LED register bit is wrong.
+``ide info`` should list the drive on the ATP865 primary channel as
+device 0.  ``pci header 0.1.0`` shows the ATP865 BARs the IDE driver
+uses.  A LED that stays off while the serial log shows U-Boot means the
+LED register bit is wrong.
+
+Testing a new U-Boot without rewriting the card
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+U-Boot proper is position independent at start: its start code copies
+the image to ``CONFIG_TEXT_BASE`` and continues there.  A freshly built
+``u-boot.bin`` can therefore be loaded anywhere in RAM from the running
+U-Boot and started with ``go``::
+
+   sh4-linux-objcopy -I binary -O srec --srec-len=64 --srec-forceS3 \
+       --change-addresses 0x8e000000 u-boot.bin u-boot.srec
+   => loads                 (then send u-boot.srec as text, ~10 min at 9600)
+   => crc32 8e000000 ${filesize}
+   => go 0x8e000000
+
+The new copy replaces the old one at 0x8f800000 and boots as if loaded
+by the SPL.  ``loady`` (YMODEM) is faster when the serial path passes
+binary data reliably; with ``CONFIG_CMD_UNZIP`` a gzip'ed image can be
+sent and unpacked with ``unzip 8e000000 8e100000``.  Only the SPL needs
+the card rewritten.
 
 Known gaps
 ----------
 
-* Hardware status: the ROM hand-off, SPL stub, ext4 load through the ROM
-  and the start of U-Boot proper (banner at the configured baud rate,
-  DRAM detection) have been confirmed on a real LANDISK.  Still to
-  confirm: the IDE channels from U-Boot proper, the CPLD LED bit, and
-  whether the ATP865 binding of the IDE driver needs to be suppressed.
+* Hardware status (one LANDISK with an SD-to-CF adapter in the IDE
+  slot): ROM hand-off, SPL, ext4 load through the ROM, U-Boot proper
+  with relocation, console at 9600, PCI enumeration (RTL8139, ATP865,
+  two NEC OHCI and one EHCI function), RTL8139 MAC from EEPROM, IDE via
+  the ATP865 (identify, partition table, ``ext4load`` at 1.4 MiB/s),
+  ``u-boot.env`` import, the CPLD LED register and ``reset`` all work.
+  Not yet confirmed: the watchdog reset path, Ethernet traffic, and the
+  model name (the ROM banner was not captured).
 * No driver for the CPLD interrupt mask, push buttons or the RS5C313 RTC;
   the power button is not read.
 * No support for writing the boot stub from U-Boot itself.

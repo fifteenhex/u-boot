@@ -21,6 +21,7 @@
 #include <spl.h>
 #include <string.h>
 #include <asm/global_data.h>
+#include <asm/io.h>
 #include <linux/types.h>
 #include "landisk.h"
 
@@ -93,6 +94,22 @@ static int spl_landisk_load_image(struct spl_image_info *spl_image,
 SPL_LOAD_IMAGE_METHOD("LANDISK ROM disk", 0, BOOT_DEVICE_BOARD,
 		      spl_landisk_load_image);
 
+static void show_bsc(void)
+{
+	/*
+	 * Bus state controller as the ROM left it.  Printed so a serial log
+	 * can be compared with what U-Boot proper sees later (bdinfo/md).
+	 */
+	printf("BSC: BCR1 %08x BCR2 %04x WCR1 %08x WCR2 %08x WCR3 %08x\n",
+	       readl(0xff800000), readw(0xff800004), readl(0xff800008),
+	       readl(0xff80000c), readl(0xff800010));
+	printf("     MCR %08x PCR %04x\n", readl(0xff800014), readw(0xff800018));
+	printf("     CPLD %02x %02x %02x %02x %02x %02x %02x %02x\n",
+	       readb(0xb0000000), readb(0xb0000001), readb(0xb0000002),
+	       readb(0xb0000003), readb(0xb0000004), readb(0xb0000005),
+	       readb(0xb0000006), readb(0xb0000007));
+}
+
 void board_init_f(ulong dummy)
 {
 	/* start.S has zeroed gd and set gd->malloc_base */
@@ -100,6 +117,7 @@ void board_init_f(ulong dummy)
 		hang();
 
 	preloader_console_init();
+	show_bsc();
 
 	board_init_r(NULL, 0);
 }
