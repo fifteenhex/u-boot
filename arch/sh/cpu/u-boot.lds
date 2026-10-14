@@ -43,6 +43,7 @@ SECTIONS
 		. = ALIGN(8192);
 #endif
 		*(.text)
+		*(.text.*)
 		. = ALIGN(4);
 	} >ram =0xFF
 	PROVIDE (_ecode = .);
@@ -58,6 +59,7 @@ SECTIONS
 	.data :
 	{
 		*(.data)
+		*(.data.*)
 		. = ALIGN(4);
 	} >ram
 	PROVIDE (_edata = .);
@@ -84,6 +86,8 @@ SECTIONS
 	.bss :
 	{
 		*(.bss)
+		*(.bss.*)
+		*(COMMON)
 		. = ALIGN(8);
 	} >ram
 	PROVIDE (bss_end = .);
