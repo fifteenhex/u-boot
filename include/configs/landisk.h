@@ -29,7 +29,7 @@
 	"loadaddr=0x8c400000\0" \
 	"zeropage=0x8c001000\0" \
 	"fdtaddr=0x8c200000\0" \
-	"console=ttySC1,115200\0" \
+	"console=ttySC1,9600\0" \
 	"rootdev=/dev/sda3\0" \
 	"setargs=setenv bootargs console=${console} root=${rootdev} rw " \
 		"${othbootargs}\0" \

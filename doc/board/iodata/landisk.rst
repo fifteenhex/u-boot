@@ -61,7 +61,8 @@ must be ext4 (ext2/3 also work) containing ``u-boot.img`` in its root.
 
 U-Boot proper runs from 0x8f800000, enables the caches in
 ``lowlevel_init``, uses the SCIF1 console (ttySC1 on the CN7 header,
-3.3 V, 115200 8N1; the ROM itself prints at 9600) and the driver model
+3.3 V, 9600 8N1, the same speed as the ROM so one terminal setting shows
+the whole boot) and the driver model
 SH7751 PCI host with the RTL8139 driver.  The two on-chip IDE channels
 are available through the legacy IDE driver as ``ide 0`` (Area 5, the CF
 slot) and ``ide 2`` (Area 6, the HDD channel).  The ATP865 PCI IDE
@@ -195,7 +196,7 @@ partition ``bootpart`` (default 1) of ``ide 0`` and ``ide 2`` and imports
 it with ``env import -t``.  The file is plain text, one ``name=value``
 per line, no quotes::
 
-   console=ttySC1,115200
+   console=ttySC1,9600
    rootdev=/dev/sda3
    othbootargs=panic=10
    kernel=/boot/zImage
@@ -231,9 +232,11 @@ First boot and serial console
 
 Put the drive back, connect the 3.3 V serial header (CN7, 5 pins on the
 HDL series, 4 on the USL-5P; RX and TX are swapped compared to I-O DATA's
-ARM boxes) and open a terminal.  The ROM prints its banner at 9600 baud;
-U-Boot's SPL and U-Boot proper print at 115200, so a terminal at 115200
-shows garbage for the ROM lines and then::
+ARM boxes) and open a terminal at 9600 8N1.  The ROM, the SPL and U-Boot
+proper all use that speed, and the default kernel command line keeps
+ttySC1 at 9600 as well (set ``console=ttySC1,115200`` in ``u-boot.env`` if
+you want Linux faster; U-Boot itself follows ``baudrate``).  Expect the
+ROM banner, its drive detection, then::
 
    U-Boot SPL 2026.07-... (date)
    Trying to boot from LANDISK ROM disk

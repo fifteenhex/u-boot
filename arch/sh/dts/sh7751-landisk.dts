@@ -18,7 +18,7 @@
 	};
 
 	chosen {
-		stdout-path = "serial0:115200n8";
+		stdout-path = "serial0:9600n8";
 	};
 
 	/* peripheral clock: 266:133:33 MHz CPU:bus:peripheral */
