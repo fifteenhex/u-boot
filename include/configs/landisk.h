@@ -25,7 +25,12 @@
  * loadaddr: the SH zImage decompresses the kernel in place to
  * MEMORY_START + 0x2000 and a current kernel reaches past 0x8c600000,
  * so the zImage itself must sit above that; 0x8d000000 (16 MiB) leaves
- * room for a 10 MiB kernel on a 64 MiB box.
+ * room for a 10 MiB kernel on a 64 MiB box.  An initrd/initramfs
+ * (${ramdisk}, used instead of ${rootdev} when the file exists) goes to
+ * 0x8e000000 (32 MiB); ${rdargs} is what the smolutils init wants after
+ * the "--" separator.  A gzip-compressed erofs/ext2 image is loaded as
+ * a classic initrd into /dev/ram0 (no root= then), a cpio.gz is unpacked
+ * as initramfs.  ${tftpdir} is a path prefix for the netboot files.
  */
 #define CFG_EXTRA_ENV_SETTINGS \
 	"bootpart=1\0" \
@@ -53,7 +58,26 @@
 	"bootfit=run setargs; " \
 		"ext4load ide ${bootdev}:${bootpart} ${loadaddr} ${kernel} && " \
 		"bootm ${loadaddr}\0" \
+	"ramdisk=/boot/initrd.gz\0" \
+	"tftpdir=\0" \
+	"rdaddr=0x8e000000\0" \
+	"rdargs=-- smolinit.getty=/dev/ttySC1 smolinit.hostname=landisk " \
+		"smolinit.dhcpif=eth0\0" \
+	"setrdargs=setenv bootargs console=${console} panic=10 ${othbootargs} " \
+		"${rdargs}\0" \
+	"bootrd=run setrdargs; " \
+		"ext4load ide ${bootdev}:${bootpart} ${loadaddr} ${kernel} && " \
+		"ext4load ide ${bootdev}:${bootpart} ${rdaddr} ${ramdisk} && " \
+		"zimageboot ${loadaddr} ${zeropage} ${rdaddr} ${filesize}\0" \
+	"netboot=run setrdargs; " \
+		"tftpboot ${loadaddr} ${tftpdir}zImage && " \
+		"tftpboot ${rdaddr} ${tftpdir}initrd.gz && " \
+		"zimageboot ${loadaddr} ${zeropage} ${rdaddr} ${filesize}\0" \
 	"bootcmd_landisk=if test -z \"${bootdev}\"; then run findboot; fi; " \
-		"if test -n \"${bootdev}\"; then run bootz; fi\0"
+		"if test -n \"${bootdev}\"; then " \
+			"if ext4size ide ${bootdev}:${bootpart} ${ramdisk}; then " \
+				"run bootrd; " \
+			"else run bootz; fi; " \
+		"fi\0"
 
 #endif /* __CONFIG_H */

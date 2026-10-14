@@ -219,6 +219,20 @@ Anything set there overrides the built-in defaults; ``saveenv`` is not
 available, edit the file instead.  To stop at the prompt once, hold a
 key on the serial console during ``bootdelay``.
 
+Ramdisk
+^^^^^^^
+
+``bootcmd`` boots ``${kernel}`` with ``${ramdisk}`` (``/boot/initrd.gz``)
+as an initrd when that file exists on the boot partition, else with
+``root=${rootdev}``.  The initrd is loaded to ``rdaddr`` (0x8e000000) and
+passed to ``zimageboot`` as its third and fourth argument; a cpio.gz is
+unpacked as initramfs, a gzip-compressed file system image (erofs, ext2)
+is copied to ``/dev/ram0`` and mounted as root.  ``rdargs`` holds what
+goes after ``--`` on the command line, by default the smolutils init
+settings ``smolinit.getty=/dev/ttySC1 smolinit.hostname=landisk
+smolinit.dhcpif=eth0``.  ``run netboot`` fetches ``${tftpdir}zImage`` and
+``${tftpdir}initrd.gz`` from ``serverip`` instead.
+
 Kernel
 ^^^^^^
 
@@ -226,9 +240,11 @@ Two ways to boot Linux are provided in the default environment:
 
 * ``zImage`` (``run bootz``, the default): ``kernel`` is loaded to
   ``loadaddr`` (0x8d000000) and started with
-  ``zimageboot ${loadaddr} ${zeropage}``, which clears the zero page at
-  0x8c001000 and copies ``bootargs`` to its command line slot, the same
-  protocol sh-lilo used.  A mainline ``landisk_defconfig`` kernel
+  ``zimageboot ${loadaddr} ${zeropage} [initrd_addr initrd_size]``, which
+  clears the zero page at 0x8c001000, copies ``bootargs`` to its command
+  line slot and fills in the initrd fields (LOADER_TYPE, INITRD_START as
+  an offset from the start of RAM, INITRD_SIZE), the protocol sh-lilo
+  used.  A mainline ``landisk_defconfig`` kernel
   (``CONFIG_SH_LANDISK``, ``CONFIG_CMDLINE_FROM_BOOTLOADER``) works as is.
 * FIT (``run bootfit``): set ``kernel=/boot/zImage.itb`` and put a FIT
   image there; ``bootm`` handles it.  Use this for kernels that take a
