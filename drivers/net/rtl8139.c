@@ -442,6 +442,9 @@ static int rtl8139_recv_common(struct rtl8139_priv *priv, unsigned char *rxdata,
 	debug_cond(DEBUG_RX, "%s: int %hX ", __func__, priv->rxstatus);
 
 	ring_offs = priv->cur_rx % RX_BUF_LEN;
+	/* the NIC wrote the ring by DMA; drop any stale cached copy */
+	invalidate_dcache_range((unsigned long)rx_ring,
+				(unsigned long)rx_ring + RX_BUF_LEN);
 	/* ring_offs is guaranteed being 4-byte aligned */
 	rx_status = le32_to_cpu(*(unsigned int *)(rx_ring + ring_offs));
 	rx_size = rx_status >> 16;
