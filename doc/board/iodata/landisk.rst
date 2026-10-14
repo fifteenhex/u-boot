@@ -71,11 +71,15 @@ own Area 5/6 IDE channels that the 2002 ROM source and the Linux CF driver
 describe do not answer on the hardware tested (a LANDISK whose ROM also
 boots from the ATP865); they are not configured.
 
-The SH7751 watchdog is available as ``wdt`` (``CONFIG_WDT_SH7750``) but
-not started automatically: its longest period is 31 ms, so it is kicked
-from the serial output loop and ``schedule()`` every 8 ms and would need
-hardware confirmation of the reset path before being trusted unattended.
-It is stopped before ``zimageboot`` and ``bootm`` hand over to a kernel.
+A driver for the SH7751 on-chip watchdog exists (``CONFIG_WDT_SH7750``)
+but is not enabled for this board.  On the hardware tested the WDT, put
+into watchdog mode by hand with the longest prescaler, reset the chip
+after about 2 ms instead of the 31 ms that the same counter measures in
+interval-timer mode, and after that reset the board stays silent (no ROM
+banner) until it is power-cycled.  It therefore cannot serve as a
+recovery mechanism here.  The driver is kept for experiments on other
+SH7750-family boards; when enabled it is kicked from ``schedule()`` and
+the serial output loop and stopped before ``zimageboot``/``bootm``.
 
 Default environment
 -------------------
@@ -415,8 +419,10 @@ Known gaps
   two NEC OHCI and one EHCI function), RTL8139 MAC from EEPROM, IDE via
   the ATP865 (identify, partition table, ``ext4load`` at 1.4 MiB/s),
   ``u-boot.env`` import, the CPLD LED register and ``reset`` all work.
-  Not yet confirmed: the watchdog reset path, Ethernet traffic, and the
-  model name (the ROM banner was not captured).
+  Ethernet link comes up (RTL8139 MSR/BMSR) but traffic needed the PCIC
+  RAM window fix in the SH7751 PCI driver (see git log); the watchdog is
+  unusable (above).  The ROM banner of this unit reports "A-Card ATP865
+  ATA controller found" and boots the PCI IDE channel.
 * No driver for the CPLD interrupt mask, push buttons or the RS5C313 RTC;
   the power button is not read.
 * No support for writing the boot stub from U-Boot itself.

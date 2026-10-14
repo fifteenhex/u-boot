@@ -32,7 +32,7 @@
 	"console=ttySC1,9600\0" \
 	"rootdev=/dev/sda3\0" \
 	"setargs=setenv bootargs console=${console} root=${rootdev} rw " \
-		"${othbootargs}\0" \
+		"panic=10 ${othbootargs}\0" \
 	"loadenv=for d in 0 2; do " \
 		"if ext4load ide ${d}:${bootpart} ${loadaddr} /u-boot.env; then " \
 			"env import -t ${loadaddr} ${filesize}; " \
