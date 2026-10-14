@@ -160,7 +160,14 @@ static int sh7751_pci_probe(struct udevice *dev)
 	/* Map both P0 and P2 range to Area 3 RAM for ease of use */
 	p4_out(CFG_SYS_SDRAM_SIZE - 0x100000, SH7751_PCILSR0);
 	p4_out(CFG_SYS_SDRAM_BASE & 0x1FF00000, SH7751_PCILAR0);
-	p4_out(CFG_SYS_SDRAM_BASE & 0xFFF00000, SH7751_PCICONF5);
+	/*
+	 * PCI address of local RAM (BAR1 of the host bridge).  Must be the
+	 * physical address, matching the "0x42000000 ... 0x0c000000 ->
+	 * 0x8c000000" ranges entry the drivers translate DMA addresses
+	 * with; with the P1 virtual address here the PCIC never claimed
+	 * the bus masters' accesses (no RX/TX on a real SH7751R).
+	 */
+	p4_out(CFG_SYS_SDRAM_BASE & 0x1FF00000, SH7751_PCICONF5);
 
 	p4_out(0, SH7751_PCILSR1);
 	p4_out(0, SH7751_PCILAR1);
