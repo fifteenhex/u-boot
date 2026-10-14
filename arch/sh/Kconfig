@@ -20,6 +20,7 @@ config TARGET_LANDISK
 	bool "I-O DATA LANDISK (HDL-U, USL-5P, LAN Tank)"
 	select CPU_SH7751
 	select SUPPORT_SPL
+	select CLK
 	help
 	  I-O DATA LANDISK series NAS boxes built around the SH7751R:
 	  HDL-U/HDL-AV/HDL-W/HDLM-U, UHDL-160U/300U, Plextor PX-EH,

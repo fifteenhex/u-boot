@@ -268,8 +268,23 @@ static int sh_serial_of_to_plat(struct udevice *dev)
 		if (!ret)
 			plat->clk = clk_get_rate(&sh_serial_clk);
 	} else {
-		plat->clk = fdtdec_get_int(gd->fdt_blob, dev_of_offset(dev),
-					   "clock", 1);
+		/*
+		 * No clock framework: take the rate from the fixed-clock the
+		 * node points at, or from a legacy "clock" property.  Never
+		 * silently fall back to a 1 Hz clock, that only produces a
+		 * nonsense baud rate divisor.
+		 */
+		struct ofnode_phandle_args args;
+		u32 rate = 0;
+
+		if (!dev_read_phandle_with_args(dev, "clocks", "#clock-cells",
+						0, 0, &args))
+			ofnode_read_u32(args.node, "clock-frequency", &rate);
+		if (!rate)
+			rate = dev_read_u32_default(dev, "clock", 0);
+		if (!rate)
+			return -EINVAL;
+		plat->clk = rate;
 	}
 
 	plat->type = dev_get_driver_data(dev);

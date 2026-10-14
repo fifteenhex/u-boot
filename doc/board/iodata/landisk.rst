@@ -225,7 +225,7 @@ Kernel
 Two ways to boot Linux are provided in the default environment:
 
 * ``zImage`` (``run bootz``, the default): ``kernel`` is loaded to
-  ``loadaddr`` (0x8c400000) and started with
+  ``loadaddr`` (0x8d000000) and started with
   ``zimageboot ${loadaddr} ${zeropage}``, which clears the zero page at
   0x8c001000 and copies ``bootargs`` to its command line slot, the same
   protocol sh-lilo used.  A mainline ``landisk_defconfig`` kernel
