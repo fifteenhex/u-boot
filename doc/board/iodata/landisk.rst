@@ -345,6 +345,51 @@ the ext4 boot partition with ``mke2fs -d`` from a directory containing
    mke2fs -F -t ext4 -O ^64bit -d boot part1.img 64M
    dd if=part1.img of=disk.img bs=512 seek=2048 conv=notrunc
 
+Real time clock
+---------------
+
+The board carries a Ricoh RS5C313.  Its three-wire interface is not
+connected to any controller: chip enable is bit 1 of the CPLD byte at
+0xb0000003 and the clock and data lines are two SCIF0 port pins, which
+``drivers/rtc/rs5c313.c`` drives by hand.  SCIF0 must therefore stay
+unused as a serial port; the console is SCIF1.  ``date`` reads and sets
+the clock::
+
+   => date
+   Date: 2026-10-15 (Thursday)    Time: 11:22:33
+   => date 101511222026
+   Date: 2026-10-15 (Thursday)    Time: 11:22:00
+
+If the backup battery has died the oscillator stops, the driver says so
+once at probe ("RTC: oscillator stopped, the time is not set") and the
+time read back is meaningless until ``date`` sets it.  Linux drives the
+same chip with ``CONFIG_RTC_DRV_RS5C313``.
+
+USB
+---
+
+Three functions of a NEC uPD720101 sit on the PCI bus: two OHCI
+companions (1033:0035) and one EHCI (1033:00e0), with the sockets wired
+to EHCI port 2 and the companions.  ``usb start`` enumerates them::
+
+   => usb start
+   => usb storage
+     Device 0: Vendor: KIOXIA Rev:  Prod: TransMemory
+               Type: Removable Hard Disk
+               Capacity: 29565.0 MB = 28.8 GB (60549120 x 512)
+   => fatls usb 0:1
+
+``run usbboot`` boots ``zImage`` and ``initrd.gz`` from the first FAT
+partition of the first USB disk, which is the quickest way to try a
+kernel on a board whose drive you do not want to take out.
+
+Two things were needed to make this work on this hardware and both are
+general: ``virt_to_phys()`` has to return the physical address of a DMA
+descriptor rather than the P1 alias, and the EHCI root hub has to allow
+the controller a moment to set the port enable bit after a reset before
+concluding that a device is not high speed and handing the port to a
+companion controller.
+
 Testing without hardware
 ------------------------
 

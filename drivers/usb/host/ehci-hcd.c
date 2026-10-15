@@ -915,6 +915,21 @@ static int ehci_submit_root(struct usb_device *dev, unsigned long pipe,
 				ret = handshake(status_reg, EHCI_PS_PR, 0,
 						2 * 1000);
 				if (!ret) {
+					/*
+					 * The controller sets the port enable
+					 * itself when the device chirped high
+					 * speed.  Some controllers need a
+					 * moment after the reset ends before
+					 * that reads back, and taking the
+					 * first read as final hands a working
+					 * high speed device to the companion
+					 * controller, where nothing finds it
+					 * (the NEC uPD720101 on an I-O DATA
+					 * LANDISK does this).  Wait a while
+					 * for the bit before deciding.
+					 */
+					handshake(status_reg, EHCI_PS_PE,
+						  EHCI_PS_PE, 20 * 1000);
 					reg = ehci_readl(status_reg);
 					if ((reg & (EHCI_PS_PE | EHCI_PS_CS))
 					    == EHCI_PS_CS && !ehci_is_TDI()) {

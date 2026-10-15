@@ -69,6 +69,10 @@
 		"ext4load ide ${bootdev}:${bootpart} ${loadaddr} ${kernel} && " \
 		"ext4load ide ${bootdev}:${bootpart} ${rdaddr} ${ramdisk} && " \
 		"zimageboot ${loadaddr} ${zeropage} ${rdaddr} ${filesize}\0" \
+	"usbboot=run setrdargs; usb start && " \
+		"fatload usb 0:1 ${loadaddr} zImage && " \
+		"fatload usb 0:1 ${rdaddr} initrd.gz && " \
+		"zimageboot ${loadaddr} ${zeropage} ${rdaddr} ${filesize}\0" \
 	"netboot=run setrdargs; " \
 		"tftpboot ${loadaddr} ${tftpdir}zImage && " \
 		"tftpboot ${rdaddr} ${tftpdir}initrd.gz && " \

@@ -220,6 +220,14 @@ config RTC_RV8803
 	  This driver supports reading and writing the RTC/calendar and
 	  detects total power failures.
 
+config RTC_RS5C313
+	bool "Enable Ricoh RS5C313 driver"
+	depends on DM_RTC
+	help
+	  Support for the Ricoh RS5C313 Real Time Clock as wired on the
+	  I-O DATA LANDISK, where its three-wire interface hangs off a CPLD
+	  bit and two SCIF0 port pins that the driver drives by hand.
+
 config RTC_RX8010SJ
 	bool "Enable RX8010SJ driver"
 	depends on DM_RTC
