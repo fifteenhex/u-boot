@@ -22,10 +22,11 @@
  * imported at preboot, and the kernel.  "ide 0" is the ATP865 primary
  * channel, "ide 2" the secondary; the loop tries both.
  *
- * loadaddr: the SH zImage decompresses the kernel in place to
- * MEMORY_START + 0x2000 and a current kernel reaches past 0x8c600000,
- * so the zImage itself must sit above that; 0x8d000000 (16 MiB) leaves
- * room for a 10 MiB kernel on a 64 MiB box.  An initrd/initramfs
+ * loadaddr: the zImage decompressor copies itself to MEMORY_START plus
+ * CONFIG_BOOT_LINK_OFFSET (12 MiB on this board) and unpacks the kernel
+ * below that with a 4 MiB heap above itself, so the zImage has to sit
+ * clear of all of it: 0x8e000000 (32 MiB), with the ramdisk above the
+ * image at 0x8e800000.  0x8f000000 is too high, U-Boot reserves it.  An initrd/initramfs
  * (${ramdisk}, used instead of ${rootdev} when the file exists) goes to
  * 0x8e000000 (32 MiB); ${rdargs} is what the smolutils init wants after
  * the "--" separator.  A gzip-compressed erofs/ext2 image is loaded as
@@ -36,7 +37,7 @@
 	"bootpart=1\0" \
 	"kernel=/boot/zImage\0" \
 	"fdtfile=/boot/landisk.dtb\0" \
-	"loadaddr=0x8d000000\0" \
+	"loadaddr=0x8e000000\0" \
 	"zeropage=0x8c001000\0" \
 	"fdtaddr=0x8c200000\0" \
 	"console=ttySC1,9600\0" \
@@ -60,7 +61,7 @@
 		"bootm ${loadaddr}\0" \
 	"ramdisk=/boot/initrd.gz\0" \
 	"tftpdir=\0" \
-	"rdaddr=0x8e000000\0" \
+	"rdaddr=0x8e800000\0" \
 	"rdargs=-- smolinit.getty=/dev/ttySC1 smolinit.hostname=landisk " \
 		"smolinit.dhcpif=eth0\0" \
 	"setrdargs=setenv bootargs console=${console} panic=10 ${othbootargs} " \
