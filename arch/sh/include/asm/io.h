@@ -231,6 +231,27 @@ static inline void sync(void)
 #define setbits_8(addr, set) setbits(8, addr, set)
 #define clrsetbits_8(addr, clear, set) clrsetbits(8, addr, clear, set)
 
+/*
+ * The SH4 has no MMU in U-Boot: RAM is reached through the fixed P1
+ * (cached, 0x8...) and P2 (uncached, 0xa...) windows, and the physical
+ * address is the low 29 bits.  Bus masters behind the PCI host bridge
+ * only see physical addresses, so drivers that hand virt_to_phys() the
+ * address of a DMA descriptor (EHCI, OHCI) must get the physical one,
+ * not the P1 alias, or the controller fetches from an address outside
+ * the bridge's window and nothing happens.
+ */
+#define virt_to_phys virt_to_phys
+static inline phys_addr_t virt_to_phys(void *vaddr)
+{
+	return (phys_addr_t)((unsigned long)vaddr & 0x1fffffff);
+}
+
+#define phys_to_virt phys_to_virt
+static inline void *phys_to_virt(phys_addr_t paddr)
+{
+	return (void *)(((unsigned long)paddr & 0x1fffffff) | 0x80000000);
+}
+
 #include <asm-generic/io.h>
 
 #endif	/* __KERNEL__ */
