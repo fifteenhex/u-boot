@@ -200,6 +200,20 @@ Mount partition 1 and copy the pieces::
 Linux on the box is the normal way to update U-Boot; the SPL rarely
 needs rewriting.
 
+Updating files from U-Boot
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``ext4write`` can replace a kernel or the environment file in place, which
+together with ``tftpboot`` means the box can update itself::
+
+   => tftpboot ${loadaddr} zImage
+   => ext4write ide 0:1 ${loadaddr} /boot/zImage ${filesize}
+
+This only works if the file system was made without metadata checksums
+(``-O ^metadata_csum``), because U-Boot's ext4 writer does not maintain
+them; on a file system made with the mke2fs defaults the write fails with
+``** Error ext4fs_write() **``.
+
 The environment file
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -342,7 +356,7 @@ the ext4 boot partition with ``mke2fs -d`` from a directory containing
    dd if=spl/u-boot-spl.bin of=disk.img bs=446 count=1 conv=notrunc
    dd if=spl/u-boot-spl.bin of=disk.img bs=512 skip=1 seek=1 conv=notrunc
    mkdir boot && cp u-boot.img boot/
-   mke2fs -F -t ext4 -O ^64bit -d boot part1.img 64M
+   mke2fs -F -t ext4 -O ^64bit,^metadata_csum -d boot part1.img 64M
    dd if=part1.img of=disk.img bs=512 seek=2048 conv=notrunc
 
 Real time clock
