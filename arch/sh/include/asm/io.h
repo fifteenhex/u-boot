@@ -232,24 +232,40 @@ static inline void sync(void)
 #define clrsetbits_8(addr, clear, set) clrsetbits(8, addr, clear, set)
 
 /*
- * The SH4 has no MMU in U-Boot: RAM is reached through the fixed P1
- * (cached, 0x8...) and P2 (uncached, 0xa...) windows, and the physical
- * address is the low 29 bits.  Bus masters behind the PCI host bridge
- * only see physical addresses, so drivers that hand virt_to_phys() the
- * address of a DMA descriptor (EHCI, OHCI) must get the physical one,
- * not the P1 alias, or the controller fetches from an address outside
- * the bridge's window and nothing happens.
+ * U-Boot on SH4 runs without an MMU: RAM is reached through the fixed
+ * P1 (cached, 0x8...) and P2 (uncached, 0xa...) windows, and its
+ * physical address is the low 29 bits.  Bus masters behind the PCI host
+ * bridge only see physical addresses - the bridge's slave window maps
+ * PCI 0x0c000000 to RAM, as the device tree ranges say - so a driver
+ * that hands virt_to_phys() the address of a DMA descriptor (EHCI and
+ * OHCI do) must get the physical address, not the P1 alias, or the
+ * controller fetches from outside the window and nothing happens.
+ *
+ * Only those two windows are translated.  Device registers live in the
+ * P4 control area and in the PCI memory window above it, and are used
+ * as they are: mapping them through the P1 window would point a driver
+ * at cached DRAM instead of its registers.
  */
 #define virt_to_phys virt_to_phys
 static inline phys_addr_t virt_to_phys(void *vaddr)
 {
-	return (phys_addr_t)((unsigned long)vaddr & 0x1fffffff);
+	unsigned long addr = (unsigned long)vaddr;
+
+	if (addr >= 0x80000000 && addr < 0xc0000000)
+		return (phys_addr_t)(addr & 0x1fffffff);
+
+	return (phys_addr_t)addr;
 }
 
 #define phys_to_virt phys_to_virt
 static inline void *phys_to_virt(phys_addr_t paddr)
 {
-	return (void *)(((unsigned long)paddr & 0x1fffffff) | 0x80000000);
+	unsigned long addr = (unsigned long)paddr;
+
+	if (addr < 0x20000000)
+		return (void *)(addr | 0x80000000);
+
+	return (void *)addr;
 }
 
 #include <asm-generic/io.h>
