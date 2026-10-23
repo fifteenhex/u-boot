@@ -6,81 +6,10 @@
  */
 
 /dts-v1/;
+
+#include "sh7751-landisk.dtsi"
+
 / {
 	model = "I-O DATA LANDISK";
 	compatible = "iodata,landisk", "renesas,sh7751r", "renesas,sh7751";
-
-	#address-cells = <2>;
-	#size-cells = <2>;
-
-	aliases {
-		serial0 = &scif1;
-	};
-
-	chosen {
-		stdout-path = "serial0:9600n8";
-	};
-
-	/* peripheral clock: 266:133:33 MHz CPU:bus:peripheral */
-	pclk: pclk {
-		#clock-cells = <0>;
-		compatible = "fixed-clock";
-		clock-frequency = <33333333>;
-		bootph-all;
-	};
-
-	scif1: serial@ffe80000 {
-		compatible = "renesas,scif";
-		reg = <0 0xffe80000 0 0x1000>;
-		clocks = <&pclk>;
-		clock-names = "fck";
-		status = "okay";
-		bootph-all;
-	};
-
-	/*
-	 * The clock's three-wire interface is not connected to a
-	 * controller: chip enable is bit 1 of the CPLD byte at 0xb0000003
-	 * and the clock and data lines are SCIF0 port pins, so the driver
-	 * needs both blocks and SCIF0 must not be used as a serial port.
-	 */
-	rtc: rtc@b0000003 {
-		compatible = "ricoh,rs5c313";
-		reg = <0 0xb0000003 0 0x1>,
-		      <0 0xffe00000 0 0x20>;
-		status = "okay";
-	};
-
-	wdt: watchdog@ffc00000 {
-		compatible = "renesas,sh7751-wdt", "renesas,sh7750-wdt";
-		reg = <0 0xffc00000 0 0x20>;
-		clocks = <&pclk>;
-		/* 8-bit counter: 31 ms max; the uclass kicks every hw_margin_ms/4 */
-		timeout-sec = <1>;
-		hw_margin_ms = <32>;
-		/* a WDT power-on reset left the board silent; try manual reset */
-		renesas,manual-reset;
-		status = "okay";
-	};
-
-	/* board CPLD: ATA control, LED, switches, shutdown, IRQ mask */
-	cpld@b0000000 {
-		compatible = "iodata,landisk-cpld";
-		reg = <0 0xb0000000 0 0x8>;
-	};
-
-	pci@fe200000 {
-		compatible = "renesas,pci-sh7751";
-		device_type = "pci";
-		reg = <0 0xfe200000 0 0x1000>;
-		status = "okay";
-
-		bus-range = <0 0>;
-		#address-cells = <3>;
-		#size-cells = <2>;
-		#interrupt-cells = <1>;
-		ranges = <0x01000000 0 0xfe240000 0 0xfe240000 0 0x00040000
-			  0x02000000 0 0xfd000000 0 0xfd000000 0 0x01000000
-			  0x42000000 0 0x0c000000 0 0x8c000000 0 0x04000000>;
-	};
 };
