@@ -16,6 +16,7 @@
 #include <pci.h>
 #include <watchdog.h>
 #include <asm/io.h>
+#include <dm/device_compat.h>
 #include <linux/delay.h>
 
 #ifdef __PPC__
@@ -995,6 +996,59 @@ BOOTDEV_HUNTER(ide_bootdev_hunter) = {
 	.drv		= DM_DRIVER_REF(ide_bootdev),
 };
 
+/*
+ * Bound from a device tree node rather than from PCI: an ATA register window
+ * wired straight to the CPU bus, as on the LANDISK USL-5P, whose CompactFlash
+ * socket answers in area 5.  The node describes the command and control
+ * blocks the way Linux's "ata-generic" binding does.
+ *
+ * Only the window's position is taken from it, because the offsets within the
+ * blocks and the register spacing are compile-time: what the node can say is
+ * checked against them instead of being silently ignored, so a board whose
+ * layout does not match its configuration says so rather than driving
+ * addresses nothing answers at.
+ */
+static int ide_setup_of_window(struct udevice *udev)
+{
+	fdt_addr_t cmd, ctl, base;
+	u32 shift;
+
+	cmd = dev_read_addr_index(udev, 0);
+	if (cmd == FDT_ADDR_T_NONE) {
+		dev_err(udev, "no command block address\n");
+		return -EINVAL;
+	}
+
+	shift = dev_read_u32_default(udev, "reg-shift", 0);
+	if (1 << shift != CONFIG_SYS_ATA_STRIDE) {
+		dev_err(udev, "reg-shift %u wants stride %u, built for %u\n",
+			shift, 1 << shift, (u32)CONFIG_SYS_ATA_STRIDE);
+		return -EINVAL;
+	}
+
+	if (CONFIG_SYS_ATA_DATA_OFFSET != CONFIG_SYS_ATA_REG_OFFSET) {
+		dev_err(udev, "data and register blocks are not the same window\n");
+		return -EINVAL;
+	}
+
+	/* the node names the command block; the driver indexes from the window */
+	base = cmd - CONFIG_SYS_ATA_REG_OFFSET;
+
+	ctl = dev_read_addr_index(udev, 1);
+	if (ctl != FDT_ADDR_T_NONE &&
+	    ctl != base + CONFIG_SYS_ATA_ALT_OFFSET) {
+		dev_err(udev, "control block at %#llx, built for %#llx\n",
+			(unsigned long long)ctl,
+			(unsigned long long)base + CONFIG_SYS_ATA_ALT_OFFSET);
+		return -EINVAL;
+	}
+
+	ide_bus_offset[0] = base - CONFIG_SYS_ATA_BASE_ADDR;
+	log_debug("bus 0 at %#lx\n", (ulong)base);
+
+	return 0;
+}
+
 static int ide_probe(struct udevice *udev)
 {
 	bool bus_ok[CONFIG_SYS_IDE_MAXBUS];
@@ -1018,6 +1072,11 @@ static int ide_probe(struct udevice *udev)
 			log_debug("bus %d at PCI I/O %#x\n", bus,
 				  (u32)(bar & PCI_BASE_ADDRESS_IO_MASK));
 		}
+	} else if (CONFIG_IS_ENABLED(OF_CONTROL) && dev_has_ofnode(udev)) {
+		int ret = ide_setup_of_window(udev);
+
+		if (ret)
+			return ret;
 	}
 
 	schedule();
@@ -1088,9 +1147,15 @@ static int ide_probe(struct udevice *udev)
 	return 0;
 }
 
+static const struct udevice_id ide_ids[] = {
+	{ .compatible = "ata-generic" },
+	{ }
+};
+
 U_BOOT_DRIVER(ide) = {
 	.name		= "ide",
 	.id		= UCLASS_IDE,
+	.of_match	= ide_ids,
 	.probe		= ide_probe,
 };
 
