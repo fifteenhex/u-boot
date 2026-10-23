@@ -87,9 +87,25 @@ static int spl_landisk_load_image(struct spl_image_info *spl_image,
 	desc.part_type = PART_TYPE_UNKNOWN;
 	part_init(&desc);
 
+	/*
+	 * Which filesystem the boot partition holds is a board's choice, not
+	 * this code's: the HDL's disk is one ext4 partition with everything
+	 * in it, while the USL-5P's CompactFlash starts with a FAT one so
+	 * that a card can be written from anything. Only one of the two
+	 * readers is linked into an SPL this size, so this is a #if and not
+	 * a run-time test.
+	 */
+#if defined(CONFIG_SPL_FS_FAT)
+	return spl_load_image_fat(spl_image, bootdev, &desc,
+				  CONFIG_SPL_LANDISK_BOOT_PART,
+				  CONFIG_SPL_FS_LOAD_PAYLOAD_NAME);
+#elif defined(CONFIG_SPL_FS_EXT4)
 	return spl_load_image_ext(spl_image, bootdev, &desc,
 				  CONFIG_SPL_LANDISK_BOOT_PART,
 				  CONFIG_SPL_FS_LOAD_PAYLOAD_NAME);
+#else
+#error "the LANDISK SPL needs SPL_FS_FAT or SPL_FS_EXT4 to find u-boot.img"
+#endif
 }
 SPL_LOAD_IMAGE_METHOD("LANDISK ROM disk", 0, BOOT_DEVICE_BOARD,
 		      spl_landisk_load_image);
@@ -121,3 +137,4 @@ void board_init_f(ulong dummy)
 
 	board_init_r(NULL, 0);
 }
+
