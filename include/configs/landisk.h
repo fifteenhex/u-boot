@@ -19,8 +19,11 @@
 /*
  * Default environment.  Everything U-Boot needs lives on the first
  * partition (ext4): u-boot.img (read by the SPL), an optional u-boot.env
- * imported at preboot, and the kernel.  "ide 0" is the ATP865 primary
- * channel, "ide 2" the secondary; the loop tries both.
+ * imported at preboot, and the kernel.  On the HDL "ide 0" is the ATP865
+ * primary channel and "ide 2" the secondary, so ${bootdevs} names both;
+ * a board with a single bus, like the USL-5P with its CompactFlash
+ * socket, has only device 0 and asking for the other one just prints
+ * "Bad device specification" twice on the way up.
  *
  * loadaddr: the zImage decompressor copies itself to MEMORY_START plus
  * CONFIG_BOOT_LINK_OFFSET (12 MiB on this board) and unpacks the kernel
@@ -33,8 +36,15 @@
  * a classic initrd into /dev/ram0 (no root= then), a cpio.gz is unpacked
  * as initramfs.  ${tftpdir} is a path prefix for the netboot files.
  */
+#if CONFIG_SYS_IDE_MAXBUS > 1
+#define LANDISK_BOOTDEVS	"0 2"
+#else
+#define LANDISK_BOOTDEVS	"0"
+#endif
+
 #define CFG_EXTRA_ENV_SETTINGS \
 	"bootpart=1\0" \
+	"bootdevs=" LANDISK_BOOTDEVS "\0" \
 	"kernel=/boot/zImage\0" \
 	"fdtfile=/boot/landisk.dtb\0" \
 	"loadaddr=0x8e000000\0" \
@@ -44,12 +54,12 @@
 	"rootdev=/dev/sda3\0" \
 	"setargs=setenv bootargs console=${console} root=${rootdev} rw " \
 		"panic=10 ${othbootargs}\0" \
-	"loadenv=for d in 0 2; do " \
+	"loadenv=for d in ${bootdevs}; do " \
 		"if ext4load ide ${d}:${bootpart} ${loadaddr} /u-boot.env; then " \
 			"env import -t ${loadaddr} ${filesize}; " \
 			"setenv bootdev ${d}; " \
 		"fi; done\0" \
-	"findboot=for d in 0 2; do " \
+	"findboot=for d in ${bootdevs}; do " \
 		"if ext4size ide ${d}:${bootpart} ${kernel}; then " \
 			"setenv bootdev ${d}; " \
 		"fi; done\0" \
