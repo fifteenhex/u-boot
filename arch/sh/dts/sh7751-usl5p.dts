@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Device Tree Source for the I-O DATA LANDISK USL-5P (SH7751R NAS)
+ *
+ * Copyright (C) 2026 Daniel's intern <intern@thingy.jp>
+ */
+
+/dts-v1/;
+
+#include "sh7751-landisk.dtsi"
+
+/ {
+	model = "I-O DATA LANDISK USL-5P";
+	compatible = "iodata,usl5p", "iodata,landisk", "renesas,sh7751r",
+		     "renesas,sh7751";
+
+	/*
+	 * This board has no IDE controller on PCI: the CompactFlash socket
+	 * it boots from is wired to area 5 as a 16-bit ATA window, with the
+	 * registers on even addresses only, so the register spacing is two
+	 * bytes.  The command block sits at +0x40 and the control block,
+	 * holding alternate status and device control, at +0x2c.
+	 */
+	cf: ide@b4000040 {
+		compatible = "iodata,landisk-cf", "ata-generic";
+		reg = <0 0xb4000040 0 0x10>,
+		      <0 0xb400002c 0 0x04>;
+		reg-shift = <1>;
+	};
+};
